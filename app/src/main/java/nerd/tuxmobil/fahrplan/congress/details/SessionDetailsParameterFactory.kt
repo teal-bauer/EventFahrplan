@@ -117,7 +117,7 @@ class SessionDetailsParameterFactory(
             description = getMarkupProperty(session.description),
             trackName = session.track, // Content description (headline + track name) is composed in composable.
             interpretation = getInterpretation(interpretations),
-            audioChannelUiStates = session.audioChannels.mapNotNull { it.toAudioChannelUiState(areAudioChannelsEnabled) },
+            audioChannelUiStates = getAudioChannelUiStates(session.audioChannels, areAudioChannelsEnabled),
             links = formattedLinks,
             startsAt = SessionDetailsProperty(
                 value = formattedZonedDateTimeShort,
@@ -177,15 +177,30 @@ class SessionDetailsParameterFactory(
         return if (isC3lingo) R.drawable.ic_c3lingo else R.drawable.ic_translate
     }
 
-    private fun AudioChannel.toAudioChannelUiState(enabled: Boolean): AudioChannelUiState? {
+    /**
+     * Returns one state per audio channel with a URL. Channels which share their languages, e.g. the audio
+     * and the video player of an interpretation, are labeled with their link title to tell them apart.
+     */
+    private fun getAudioChannelUiStates(audioChannels: List<AudioChannel>, enabled: Boolean): List<AudioChannelUiState> {
+        val languagesCounts = audioChannels.filter { it.url != null }.groupingBy { it.languages }.eachCount()
+        return audioChannels.mapNotNull { audioChannel ->
+            audioChannel.toAudioChannelUiState(
+                enabled = enabled,
+                preferTitle = languagesCounts.getOrDefault(audioChannel.languages, 0) > 1,
+            )
+        }
+    }
+
+    private fun AudioChannel.toAudioChannelUiState(enabled: Boolean, preferTitle: Boolean): AudioChannelUiState? {
         val link = url ?: return null
+        val showLanguages = languages.isNotEmpty() && (!preferTitle || title.isNullOrBlank())
         val label = when {
-            languages.isNotEmpty() -> languages.joinToString(", ", transform = sessionPropertiesFormatting::getAudioChannelTitle)
+            showLanguages -> languages.joinToString(", ", transform = sessionPropertiesFormatting::getAudioChannelTitle)
             !title.isNullOrBlank() -> title
             !isInterpretation -> resources.getString(R.string.session_details_audio)
             else -> resources.getString(R.string.session_details_interpretation)
         }
-        val description = if (languages.isEmpty()) label else resources.getString(R.string.session_details_listen_in_language, label)
+        val description = if (showLanguages) resources.getString(R.string.session_details_listen_in_language, label) else label
         return AudioChannelUiState(
             audioChannel = SessionDetailsProperty(
                 value = label,

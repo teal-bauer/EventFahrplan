@@ -112,6 +112,27 @@ class SessionDetailsParameterFactoryTest {
     }
 
     @Test
+    fun `createSessionDetailsParameters labels audio channels sharing their languages with the link titles`() {
+        val parameters = createFactory().createSessionDetailsParameters(
+            Session(
+                sessionId = "S1",
+                dateUTC = 100,
+                audioChannels = listOf(
+                    AudioChannel(true, listOf("en"), "https://audio.c3lingo.org/#en", "Interpretation (en, audio)"),
+                    AudioChannel(true, listOf("en"), "https://streaming.media.ccc.de/#en", "Interpretation (en, video)"),
+                    AudioChannel(true, listOf("pl"), "https://audio.c3lingo.org/#pl", "Interpretation (pl, audio)"),
+                ),
+            ),
+            areAudioChannelsEnabled = false,
+        )
+        assertThat(parameters.audioChannelUiStates.map { it.audioChannel }).containsExactly(
+            SessionDetailsProperty("Interpretation (en, audio)", "Interpretation (en, audio)"),
+            SessionDetailsProperty("Interpretation (en, video)", "Interpretation (en, video)"),
+            SessionDetailsProperty("Polish", "Listen in Polish"),
+        ).inOrder()
+    }
+
+    @Test
     fun `createSessionDetailsParameters returns translate icon if not all interpretations link to c3lingo`() {
         val parameters = createFactory().createSessionDetailsParameters(
             Session(
